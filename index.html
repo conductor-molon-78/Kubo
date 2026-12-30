@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kubo</title>
+<meta name="description" content="Resuelve tu cubo giro a giro, con un modo básico y otro avanzado.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kubo"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#101216" media="(prefers-color-scheme:dark)">
+<link rel="apple-touch-icon" href="icono-180.png"><link rel="icon" type="image/png" href="icono-180.png"><link rel="manifest" href="manifest.webmanifest">
+<style>
+@font-face{font-family:Rubik;src:url(rubik.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101216);--ink:light-dark(#15171a,#f3f4f6);--soft:light-dark(#5b616b,#a9afba);--card:light-dark(#fff,#1b1e25);--line:light-dark(#e3e5e9,#30343d);--blue:light-dark(#0b57d0,#7fb0ff);--on:light-dark(#fff,#0b1a33);--org:#ff7a00;--sh:light-dark(0 1px 3px #0002,0 1px 3px #0008),light-dark(0 6px 18px #00000014,0 6px 18px #0006);--s:min(14.2vw,7.6svh,70px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{overscroll-behavior:none}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,8.2vw,34px);line-height:1.05}h2{font-size:20px;line-height:1.15}
+button{font:500 17px/1.2 Rubik,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:46px;padding:8px 12px;box-shadow:var(--sh);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}button:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.main{background:var(--blue);color:var(--on);border-color:transparent;font-weight:700;font-size:19px;min-height:54px;width:100%}
+button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}.soft{color:var(--soft)}
+.W{--c:#fff}.Y{--c:#ffd500}.R{--c:#c8102e}.O{--c:#ff6a13}.B{--c:#0a4fd0}.G{--c:#0a9b48}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+main{max-width:1000px;margin:auto;padding:max(10px,env(safe-area-inset-top,0px)) 16px max(12px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;min-height:100dvh}
+#left{flex:1 1 0;display:flex;flex-direction:column;gap:6px;min-height:150px;position:relative}.one #right{flex:1;display:flex;flex-direction:column}.one section{flex:1;display:flex;flex-direction:column}
+@media(min-width:820px){#left{height:min(76svh,620px)}.one #right{height:min(92svh,760px)}main{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:36px;min-height:100svh}main.one{grid-template-columns:minmax(0,520px);justify-content:center}}
+#stage{position:relative;flex:1;min-height:110px;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#cube{position:absolute;inset:0;width:100%;height:100%}
+#turn{position:absolute;left:50%;bottom:0;width:calc(var(--s)*4.6);transform:translateX(-50%);pointer-events:none;overflow:visible}
+#seen{position:absolute;top:0;left:50%;transform:translateX(-50%);background:var(--org);color:#15171a;font-weight:500;font-size:13px;border-radius:99px;padding:4px 12px;white-space:nowrap}
+#prog{display:grid;gap:8px}
+#four{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;font-size:13px;line-height:1.15;text-align:center;color:var(--soft)}
+#four b{display:block;height:6px;border-radius:9px;background:var(--line);margin-bottom:5px}#four .on{color:var(--ink);font-weight:500}#four .on b{background:var(--blue)}
+#edges{position:absolute;left:4px;bottom:4px;display:grid;gap:8px;pointer-events:none}@media(max-height:560px){#edges{gap:5px}}
+#edges span{display:grid;width:21px;height:32px;border-radius:6px;background:#15171a;padding:2px;gap:2px;opacity:.38;position:relative}
+#edges .nu{width:24px;height:24px;border-radius:99px;font:700 13px/20px Rubik,sans-serif;text-align:center;color:#fff;display:block}#edges .nu::before,#edges .nu::after{display:none}#edges .nu.ok{background:var(--blue);color:var(--on)}#edges .mi{width:28px;height:18px;grid-template-columns:1fr 1fr}#edges .mi::before{display:none}#edges .mi::after{background:var(--d)!important}#edges .mi s{background:var(--c);border-radius:4px}#edges .co{width:26px;grid-template-columns:1fr 1fr}#edges .co::before{grid-column:1/3}#edges .co::after{background:var(--d)!important}#edges .co s{background:var(--c);border-radius:4px}#edges span::before{content:"";background:#fff;border-radius:4px}#edges span::after{content:"";background:var(--c);border-radius:4px}
+#edges .ok{opacity:1}#edges .now{opacity:1;outline:3px solid var(--org);outline-offset:1px}
+#edges .ok u{position:absolute;right:-8px;top:-6px;width:17px;height:17px;border-radius:99px;background:var(--blue);color:var(--on);font:700 12px/17px Rubik,sans-serif;text-align:center;text-decoration:none}
+</style>
+<main id="app">
+<div id="left">
+ <div id="prog" hidden>
+  <div id="four"><span><b></b>Cruz</span><span><b></b>Capa 1</span><span><b></b>Capa 2</span><span><b></b>Capa 3</span></div>
+ </div>
+ <div id="stage" aria-label="Cubo en 3D. Arrastra para mirarlo por los lados.">
+  <canvas id="cube"></canvas>
+  <svg id="turn" viewBox="0 0 300 70"></svg><div id="seen" hidden></div>
+ </div>
+ <div id="edges" hidden></div>
+ <button id="bHelp">Cómo se usa</button>
+</div>
+
+<style>
+section{display:grid;gap:10px}
+#info{display:grid;gap:5px;align-content:center;position:relative}#app[data-all='1'] #ttl{display:none}#app[data-all='1'] #txt{font-weight:500}
+/* alto fijo: el cubo y los botones no se mueven de un paso a otro */
+@media(max-width:819px){#guide,#end{height:280px}#guide{grid-template-rows:minmax(0,1fr) auto auto}#end{align-content:end}}@media(min-width:820px){#guide,#end{height:330px}#guide{grid-template-rows:minmax(0,1fr) auto auto}#end{align-content:center}}#case{font-size:14px;line-height:1.25}#txt{line-height:1.3}
+#guide .top{display:flex;gap:12px;align-items:center}
+#let{flex:none;width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-weight:700;font-size:32px;background:var(--ink);color:var(--bg)}#let.sm{font-size:14px;line-height:1.1;text-align:center}
+#seq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}#seq div{border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;font-size:13px;line-height:1.1;padding:7px 2px 8px}#seq b{display:block;font-size:26px;line-height:1.1;margin-bottom:2px}#seq.two{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}#seq.six{grid-template-columns:repeat(3,minmax(0,1fr))}#seq.two b{font-size:21px}#seq.two div{padding:4px 2px 6px}#seq .n{background:var(--org);color:#15171a}
+#mode{position:absolute;right:0;bottom:100%;margin-bottom:2px;min-height:36px;padding:4px 12px;font-size:14px;color:var(--blue);border-radius:99px;z-index:2}
+@media(max-width:819px) and (max-height:560px){#guide,#end{height:267px}main{gap:8px}section{gap:8px}.main{min-height:48px}p{line-height:1.3}#let{width:56px;height:56px}#esub{font-size:15px}#ettl{font-size:27px}}
+.three{display:grid;grid-template-columns:1fr 1.5fr 1.1fr;gap:8px}.three button{font-size:15px;padding:6px 4px}
+#pick{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--line)}#pick button{border:0;background:none;box-shadow:none;border-radius:12px;font-size:13px;font-weight:400;line-height:1.2;padding:5px 4px;color:var(--soft)}#pick b{display:block;font-size:16px;font-weight:700}#pick [aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+#conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}#conf i{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;background:var(--c);animation:fall 2s ease-in forwards}@keyframes fall{to{transform:translateY(110vh) rotate(700deg)}}
+#four .ok{color:var(--ink)}#four .ok b{background:var(--blue);opacity:.45}#four .ok::after{content:' ✓'}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row button{font-size:16px}
+</style>
+<div id="right">
+<section id="home">
+ <h1>Tu cubo, giro a giro</h1>
+ <p>Enséñame tu cubo y te digo qué giros tocan. Los haces, tocas «Hecho» y seguimos.</p>
+ <div id="pick" role="radiogroup" aria-label="Modo"><button role="radio" data-adv="0"><b>Básico</b>Capa por capa</button><button role="radio" data-adv="1"><b>Avanzado</b>Parejas, menos giros</button></div>
+ <button class="main" id="bCam">Leer mi cubo con la cámara</button>
+ <button id="bFile">Leerlo de un vídeo o de fotos</button>
+ <div class="row"><button id="bMine">Poner los colores a mano</button><button id="bDemo">Probar con uno de ejemplo</button></div>
+ <button id="bRet" hidden>Volver a la guía</button>
+</section>
+
+<style>
+#bHelp{position:absolute;right:0;top:0;min-height:44px;font-size:14px;color:var(--blue);border-radius:99px;padding:4px 14px}
+#help{gap:18px!important;padding-bottom:12px}#help h2{margin-bottom:6px}#help ol,#help ul{margin:0;padding-left:22px;display:grid;gap:6px}#help a{color:var(--blue);display:inline-block;padding:6px 0}
+#abc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}#abc div{border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;font-size:13px;line-height:1.15;padding:7px 2px 8px}#abc b{display:block;font-size:24px}
+</style>
+<section id="help" hidden>
+ <h1>Cómo se usa</h1>
+ <div><h2>Paso a paso</h2><ol>
+  <li><b>Elige el modo.</b> Básico si estás aprendiendo. Avanzado si ya sabes resolverlo y quieres hacer menos giros.</li>
+  <li><b>Enséñale tu cubo a la cámara.</b> Las seis caras, una a una y en cualquier orden: de cerca, de frente, con buena luz y sin tapar cuadros con los dedos.</li>
+  <li><b>Haz lo que te diga.</b> El recuadro naranja marca la pieza y la flecha roja, el giro. Hazlo en tu cubo y toca «Hecho».</li>
+  <li><b>Si te pide repetir,</b> haz la fila de giros entera las veces que ponga. Sabrás que has terminado porque la esquina marcada queda bien colocada.</li>
+  <li><b>Si no lo ves claro,</b> toca «Ver el giro» o «Ver la secuencia» antes de hacerlo.</li></ol></div>
+ <div><h2>Las letras de los giros</h2><p>Con el cubo delante de ti:</p>
+  <div id="abc"><div><b>R</b>derecha ↑</div><div><b>L</b>izquierda ↓</div><div><b>F</b>frente ↻</div><div><b>U</b>arriba ←</div><div><b>D</b>abajo →</div><div><b>Cubo</b>gíralo entero</div></div>
+  <ul><li><b>Con ’</b> (R’) se gira al revés.</li><li><b>Con 2</b> (R2) se da media vuelta.</li><li><b>«Cubo entero»</b> es girarlo en la mano, sin mover ninguna cara.</li></ul></div>
+ <div><h2>Si algo no cuadra</h2><ul>
+  <li><b>Te has equivocado de giro:</b> toca «Me he perdido» y enséñale el cubo otra vez.</li>
+  <li><b>Has tocado «Hecho» sin querer:</b> toca «Atrás».</li>
+  <li><b>El cubo parece estropearse a mitad de una secuencia:</b> es normal, se arregla al terminarla.</li>
+  <li><b>No reconoce tu cubo:</b> tiene que llevar el blanco enfrente del amarillo, el rojo del naranja y el azul del verde. Si la cámara falla, puedes poner los colores a mano.</li></ul></div>
+ <div><h2>Tus imágenes</h2><p>La cámara, los vídeos y las fotos se leen en tu propio móvil. No se guardan ni se envían a ningún sitio.</p></div>
+ <div><h2>Agradecimientos</h2><p>El método sale de unas notas escritas mientras aprendía a resolver el cubo, gracias a estos canales de YouTube. Merece la pena verlos:</p>
+  <a href="https://www.youtube.com/user/TheMaoiSha" target="_blank" rel="noopener">TheMaoiSha</a><br><a href="https://www.youtube.com/user/CubyPuzzles" target="_blank" rel="noopener">Cuby</a></div>
+ <button class="main" id="bHome">Volver</button>
+</section>
+
+<style>
+#eye{position:relative;border-radius:20px;overflow:hidden;background:#15171a;flex:1;min-height:170px;max-height:520px;display:grid;place-items:center;color:#fff;text-align:center}
+#eye video,#eye canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#eye p{padding:20px;max-width:34ch}
+#got{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}#got div{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;border-radius:8px;background:#15171a}
+#got i{aspect-ratio:1;border-radius:2px;background:#3a3f49}#got i[class]{background:var(--c)}#got .y{outline:3px solid var(--blue);outline-offset:1px}
+</style>
+<section id="scan" hidden>
+ <h2 id="sttl" aria-live="polite"></h2>
+ <div id="eye"><p id="sinfo"></p><video id="vid" playsinline muted hidden></video><canvas id="ov"></canvas></div>
+ <div id="got"></div><p id="stxt"></p>
+ <button class="main" id="bFile2">Elegir vídeo o fotos</button>
+ <button id="bHand" hidden>Corregirlo a mano</button>
+ <button id="bStop">Atrás</button>
+</section>
+<div id="conf"></div>
+<input id="file" type="file" accept="video/*,image/*" multiple hidden>
+
+<section id="guide" hidden>
+ <div id="info"><button id="mode"></button><p id="case" class="soft"></p><div class="top"><div id="let"></div><div><h2 id="ttl" aria-live="polite"></h2><p id="txt"></p></div></div><div id="seq"></div></div>
+ <button class="main" id="bDone">Hecho</button>
+ <div class="three"><button id="bBack">Atrás</button><button id="bShow">Ver el giro</button><button id="bLost">Me he perdido</button></div>
+</section>
+
+<section id="end" hidden>
+ <h1 id="ettl"></h1><p id="etxt"></p><p class="soft" id="esub"></p>
+ <button class="main" id="bGo">Seguir con la primera capa</button>
+ <div class="three"><button id="bBack2">Atrás</button><button id="bAgain">Probar otro de ejemplo</button><button id="bMine2">Leer mi cubo</button></div>
+</section>
+
+<style>
+#fbox{flex:1;min-height:190px;max-height:340px;display:flex;flex-direction:column;align-items:center;gap:6px}#grid{flex:1;min-height:0;aspect-ratio:1;max-width:100%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:6px;background:#15171a;padding:8px;border-radius:18px}
+#grid button{padding:0;border-radius:10px;border:0;box-shadow:none;background:var(--c,#3a3f49);min-height:0;position:relative}
+#grid .cur{outline:4px solid var(--org);outline-offset:-1px;z-index:1}
+#nb{width:220px;max-width:100%;text-align:center;font-size:14px;font-weight:500;border-radius:8px;padding:4px;background:var(--c);color:#15171a;border:1px solid var(--line)}#nb.R,#nb.O,#nb.B,#nb.G{color:#fff}#nb.O{color:#15171a}
+#pal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#pal button{background:var(--c);color:#fff;min-height:44px;border-color:#0003}#pal .W,#pal .Y,#pal .O{color:#15171a}
+#net{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#net button{padding:8px;display:grid;gap:6px;font-size:14px}
+#net div{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#15171a;padding:3px;border-radius:7px}#net i{aspect-ratio:1;border-radius:3px;background:var(--c,#3a3f49)}#net i.bad{box-shadow:0 0 0 2px #15171a,0 0 0 5px var(--org);z-index:1}
+#msg{border-radius:14px;padding:12px 14px;background:light-dark(#fff0e0,#3a2408)}
+</style>
+<section id="paint" hidden>
+ <p class="soft" id="fnum"></p><h2 id="fttl"></h2><p id="fhow"></p>
+ <div id="fbox"><div id="nb"></div><div id="grid"></div></div>
+ <p class="soft" style="text-align:center;font-size:14px;line-height:1.3">Toca el color del cuadro marcado. Para corregir uno, tócalo primero.</p>
+ <div id="pal"></div>
+ <div class="row" style="grid-template-columns:1fr 2fr"><button id="bPrev">Atrás</button><button class="main" id="bNext">Siguiente cara</button></div>
+</section>
+
+<section id="review" hidden>
+ <h2>Repasa tu cubo</h2><p>Compara cada cara con la tuya. Si ves algo mal, toca esa cara.</p>
+ <div id="msg" role="alert" hidden></div><div id="net"></div>
+ <button class="main" id="bCheck">Está bien, empezar</button>
+ <button id="bWipe">Borrar todo y empezar de nuevo</button>
+</section>
+</div>
+</main>
+
+<script>
+//<logic>
+const NAME={W:'blanco',Y:'amarillo',R:'rojo',O:'naranja',B:'azul',G:'verde'},FEM={R:'roja',O:'naranja',B:'azul',G:'verde'};
+const rot=(v,a,q)=>{let[x,y,z]=v;for(q=(q+4)%4;q--;)[x,y,z]=a=='x'?[x,-z,y]:a=='y'?[z,y,-x]:[-y,x,z];return[x+0,y+0,z+0].map(n=>n||0)};
+const SL=[],key=(p,n)=>p+'|'+n,AT={};
+for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])[x,y,z].forEach((c,i)=>{if(c){const n=[0,0,0];n[i]=c;AT[key([x,y,z],n)]=SL.length;SL.push({p:[x,y,z],n})}});
+const colOf=n=>n[1]>0?'W':n[1]<0?'Y':n[2]>0?'R':n[2]<0?'O':n[0]>0?'B':'G';
+const SOLVED=SL.map(s=>colOf(s.n)).join('');
+const cubies=SL.reduce((o,s,i)=>((o[s.p]=o[s.p]||[]).push(i),o),{});
+const MV={R:['x',1,-1],L:['x',-1,1],U:['y',1,-1],D:['y',-1,1],F:['z',1,-1],B:['z',-1,1],y:['y',0,-1],z:['z',0,-1]},AX={x:0,y:1,z:2};
+const parse=m=>{const[a,l,d]=MV[m[0]];return{a,l,q:d*(m[1]=="'"?-1:m[1]=='2'?2:1)}};
+const inLayer=(p,o)=>!o.l||p[AX[o.a]]==o.l,PM={};
+const perm=m=>PM[m]||(PM[m]=SL.map((s,i)=>{const o=parse(m);return inLayer(s.p,o)?AT[key(rot(s.p,o.a,o.q),rot(s.n,o.a,o.q))]:i}));
+const apply=(s,m)=>{const o=[];perm(m).forEach((d,i)=>o[d]=s[i]);return o.join('')};
+const SIDE=[[0,0,1],[1,0,0],[0,0,-1],[-1,0,0]],add=(a,b)=>a.map((v,i)=>v+b[i]);
+const EDGES=SL.map((s,i)=>i).filter(i=>SL[i].p.filter(Boolean).length==2);
+const at=(s,p,n)=>s[AT[key(p,n)]];
+function findEdge(s,c){for(const i of EDGES)if(s[i]=='W'){const{p,n}=SL[i],m=p.map((v,k)=>v-n[k]);if(at(s,p,m)==c){
+  const j=AT[key(p,m)],y=p[1];
+  const side=y?SIDE.findIndex(d=>d[0]==p[0]&&d[2]==p[2]):SIDE.findIndex((d,k)=>{const e=add(d,SIDE[(k+1)%4]);return e[0]==p[0]&&e[2]==p[2]});
+  const home=SIDE.findIndex(d=>at(s,d,d)==c),ok=y==1&&n[1]==1&&side==home;
+  return{i,j,p,n,y,side,home,ok,cas:ok?0:y==-1?(n[1]==-1?1:2):y==0?3:4}}}}
+const TURN={D:['D','La fila de abajo va hacia la derecha'],D2:['D2','La fila de abajo da media vuelta'],"D'":['D’','La fila de abajo va hacia la izquierda'],R:['R','La columna derecha sube'],L:['L','La columna izquierda baja'],"L'":['L’','La columna izquierda sube'],F:['F','La cara de delante gira como el reloj'],U:['U','La fila de arriba va hacia la izquierda'],"U'":['U’','La fila de arriba va hacia la derecha'],U2:['U2','La fila de arriba da media vuelta'],z2:['Cubo entero','Dale la vuelta al cubo: amarillo arriba'],"R'":['R’','La columna derecha baja'],"F'":['F’','La cara de delante gira al revés que el reloj'],F2:['F2','La cara de delante da media vuelta'],
+ y:['Cubo entero','Gira el cubo entero hacia la izquierda'],"y'":['Cubo entero','Gira el cubo entero hacia la derecha'],y2:['Cubo entero','Dale media vuelta al cubo entero']};
+const CASE=['','Caso 1: está abajo, con el blanco hacia abajo','Caso 2: está abajo, con el blanco hacia un lado','Caso 3: está en la capa del medio','Caso 4: está arriba, pero mal puesta'];
+function plan(s,c,first){const e=findEdge(s,c),n=NAME[c],P=[],st=(m,t,r)=>m&&P.push({m,t,r,n:1}),
+  yk=k=>[0,'y','y2',"y'"][(k+4)%4],dk=k=>[0,'D','D2',"D'"][(k+4)%4],noFaces=' No gires ninguna cara.';
+  if(first)P.push({m:'',t:where(e)});
+  if(e.cas==1){st(dk(e.home-e.side),`Así el ${n} de la arista queda justo debajo del centro ${n}.`);st(yk(e.home),`Para tener el centro ${n} delante.`+noFaces);st('F2','La arista sube a su sitio, con el blanco arriba.')}
+  if(e.cas==2){st(yk(e.home),`Para tener el centro ${n} delante.`+noFaces);st(dk(e.home-e.side),'Así la arista queda delante, con el blanco mirándote.');st('D','La arista se aparta a la derecha.',1);st('R','La arista sube a la capa del medio.',1);st("F'",'La arista llega a su sitio, con el blanco arriba.',1);st("R'",'Deja la columna derecha como estaba, para no estropear lo que ya tenías.',1)}
+  if(e.cas==3){st(yk(e.side),'Para tener la arista delante, en la columna de la derecha.'+noFaces);st("R'",'Baja la arista.',1);st("D'",'La aparta.',1);st('R','Vuelve a subir la columna, para no deshacer la cruz.',1)}
+  if(e.cas==4){st(yk(e.side),'Para tener la arista delante.'+noFaces);st('F2','La arista baja a la capa de abajo. Después la colocamos bien.')}
+  return{c,cas:e.cas,goal:e.cas==2?'La arista sube a su sitio, con el blanco arriba.':'La arista baja sin deshacer la cruz. Luego la colocamos.',steps:P}}
+function where(e){const L=['delante','a la derecha','detrás','a la izquierda'],M=['entre la cara de delante y la derecha','entre la derecha y la de detrás','entre la de detrás y la izquierda','entre la izquierda y la de delante'];
+  return e.y==0?`Está en la capa del medio, ${M[e.side]}.`:`Está ${e.y>0?'arriba':'abajo'}, ${L[e.side]}, con el blanco hacia ${e.n[1]>0?'arriba':e.n[1]<0?'abajo':'un lado'}.`}
+function next(s,prev){if(prev&&!findEdge(s,prev).ok)return plan(s,prev,false);
+  const o=[...'RBOG'].filter(c=>!findEdge(s,c).ok).map(c=>plan(s,c,true)).sort((a,b)=>a.cas-b.cas||a.steps.length-b.steps.length);return o[0]||null}
+// ---- primera capa: esquinas blancas ----
+const CORN=['RB','BO','OG','GR'];
+function findCorner(s,k){const[a,b]=k;for(let j=0;j<4;j++)for(const y of[-1,1]){const A=SIDE[j],B=SIDE[(j+1)%4],p=add(add(A,B),[0,y,0]),ns=[[0,y,0],A,B],g=ns.map(n=>at(s,p,n));
+  if([...'W'+k].every(c=>g.includes(c))){const n=ns[g.indexOf('W')],home=SIDE.findIndex(d=>at(s,d,d)==a);return{p,n,y,j,home,ix:ns.map(n=>AT[key(p,n)]),ok:y>0&&n[1]==1&&j==home&&at(s,p,A)==a}}}}
+const YK=k=>[0,'y','y2',"y'"][(k+4)%4],DK=k=>[0,'D','D2',"D'"][(k+4)%4],SEQ=["R'","D'",'R','D'];
+function planC(s,k,first){const e=findCorner(s,k),P=[],st=(m,t,r,n)=>m&&P.push({m,t,r,n}),[a,b]=[...k].map(c=>NAME[c]),nf=' No gires ninguna cara.';
+  if(first)P.push({m:'',t:`Está ${e.y>0?'arriba':'abajo'}, ${['delante a la derecha','detrás a la derecha','detrás a la izquierda','delante a la izquierda'][e.j]}, con el blanco hacia ${e.n[1]>0?'arriba':e.n[1]<0?'abajo':'un lado'}.`});
+  let n=1,cas;
+  if(e.y<0){let z=s;const m=[YK(e.home),DK(e.home-e.j)];for(const x of m)if(x)z=apply(z,x);const w=findCorner(z,k).n;n=w[0]?1:w[1]?3:5;
+    cas=`El blanco mira ${w[0]?'a la derecha':w[1]?'hacia abajo':'hacia ti'}: ${n==1?'1 vez':n+' veces'}`;
+    st(m[0],`Para tener el ${a} delante y el ${b} a la derecha.`+nf);st(m[1],'Así la esquina queda justo debajo de su sitio.')}
+  else{cas='Está arriba, pero mal puesta: hay que bajarla';st(YK(e.j),'Para tener la esquina arriba, delante y a la derecha.'+nf)}
+  const T=e.y>0?['Baja la esquina.','La aparta.','Sube la columna, para no deshacer la cruz.','Deja la parte de abajo como estaba. Ahora ya puedes colocarla.']:['El hueco de arriba baja.','Mete la esquina en el hueco.','Sube la columna: la cruz vuelve a su sitio.','Deja la parte de abajo como estaba.'];
+  for(let i=1;i<=n;i++)SEQ.forEach((m,j)=>st(m,n==1?T[j]:i==1?T[j]:'Es la misma secuencia otra vez.',i,n));
+  return{k,cas,n,low:e.y<0,goal:e.y<0?'La esquina sube a su sitio.':'La esquina baja. Luego la colocamos.',steps:P}}
+function nextC(s,prev){if(prev&&!findCorner(s,prev).ok)return planC(s,prev,false);
+  return CORN.filter(k=>!findCorner(s,k).ok).map(k=>planC(s,k,true)).sort((a,b)=>b.low-a.low||a.n-b.n||a.steps.length-b.steps.length)[0]||null}
+const crossOK=s=>[...'RBOG'].every(c=>findEdge(s,c).ok),layerOK=s=>crossOK(s)&&CORN.every(k=>findCorner(s,k).ok);
+// ---- segunda capa: aristas del medio ----
+const SEQR=["D'","R'",'D','R','D','F',"D'","F'"],SEQL=['D','L',"D'","L'","D'","F'",'D','F'];
+function findMid(s,k){const[a,b]=k,home=SIDE.findIndex(d=>at(s,d,d)==a);
+  for(let j=0;j<4;j++){const A=SIDE[j],B=SIDE[(j+1)%4],dn=[0,-1,0];
+    let p=add(A,dn),x=at(s,p,A),y=at(s,p,dn);if(k.includes(x)&&k.includes(y)&&x!=y)return{p,y:-1,j,home,side:x,under:y,ix:[AT[key(p,A)],AT[key(p,dn)]],ok:false};
+    p=add(A,B);x=at(s,p,A);y=at(s,p,B);if(k.includes(x)&&k.includes(y)&&x!=y)return{p,y:0,j,home,ix:[AT[key(p,A)],AT[key(p,B)]],ok:j==home&&x==a}}}
+function planM(s,k,first){const e=findMid(s,k),P=[],st=(m,t,r)=>m&&P.push({m,t,r,n:1}),nf=' No gires ninguna cara.';let cas,goal,Q=SEQR;
+  if(first)P.push({m:'',t:e.y<0?`Está abajo, ${['delante','a la derecha','detrás','a la izquierda'][e.j]}.`:`Está en la capa del medio, ${['delante a la derecha','detrás a la derecha','detrás a la izquierda','delante a la izquierda'][e.j]}, pero mal puesta.`});
+  if(e.y<0){const h=SIDE.findIndex(d=>at(s,d,d)==e.side),right=at(s,SIDE[(h+1)%4],SIDE[(h+1)%4])==e.under,c=NAME[e.side];
+    st(DK(h-e.j),`Así el ${c} de la arista queda debajo del centro ${c}.`);st(YK(h),`Para tener el centro ${c} delante.`+nf);
+    if(!right)Q=SEQL;cas=`Caso ${right?1:2}: abajo tiene ${NAME[e.under]}, como la ${right?'derecha':'izquierda'}`;goal=`La arista sube a su sitio, a la ${right?'derecha':'izquierda'}.`}
+  else{st(YK(e.j),'Para tener la arista delante, a la derecha.'+nf);cas='Está en el medio, pero mal puesta';goal='La arista baja. Luego la colocamos bien.'}
+  for(const m of Q)st(m,'',1);return{k,mid:true,cas,goal,low:e.y<0,steps:P}}
+function nextM(s,prev){if(prev&&!findMid(s,prev).ok)return planM(s,prev,false);
+  return CORN.filter(k=>!findMid(s,k).ok).map(k=>planM(s,k,true)).sort((a,b)=>b.low-a.low||a.steps.length-b.steps.length)[0]||null}
+const midOK=s=>layerOK(s)&&CORN.every(k=>findMid(s,k).ok);
+// ---- última capa: amarillo arriba ----
+const UK=k=>[0,'U','U2',"U'"][(k+4)%4],UP=[0,1,0],LC=[['F','R','U',"R'","U'","F'"],["R'","U'",'R',"U'","R'",'U2','R'],['R',"U'","L'",'U',"R'","U'",'L','U']];
+const solved=s=>[UP,[0,-1,0],...SIDE].every(n=>SL.every((x,i)=>String(x.n)!=String(n)||s[i]==at(s,n,n)));
+const uEdge=(s,i,n)=>at(s,add(SIDE[i],UP),n),uCorn=(s,j)=>{const p=add(add(SIDE[j],SIDE[(j+1)%4]),UP);return[at(s,p,UP),at(s,p,SIDE[j]),at(s,p,SIDE[(j+1)%4])]};
+const placed=(s,j)=>{const c=uCorn(s,j);return['Y',at(s,SIDE[j],SIDE[j]),at(s,SIDE[(j+1)%4],SIDE[(j+1)%4])].every(x=>c.includes(x))};
+// dónde está ahora una pieza, por sus colores
+const locate=(s,cols)=>Object.values(cubies).find(x=>x.length==cols.length&&x.every(i=>cols.includes(s[i])))||[];
+function planL(s){const P=[],N=[0,1,2,3],cen=i=>at(s,SIDE[i],SIDE[i]);
+  if(at(s,UP,UP)=='W')return{last:0,cas:'Empieza la última capa',goal:'',hl:[],steps:[{m:'z2',t:'Como una rueda: la cara de delante no cambia. Queda el amarillo arriba y el blanco abajo.'}]};
+  let z=s;const st=(m,t,o)=>{if(!m)return;P.push({m,t,...o});z=apply(z,m)},seq=(i,r=1)=>LC[i].forEach(m=>st(m,'',{r,n:1})),nf=' No gires ninguna cara.';
+  const Y=N.filter(i=>uEdge(s,i,UP)=='Y');
+  if(Y.length<4){let cas,goal;const hl=Y.map(i=>'Y'+uEdge(s,i,SIDE[i]));
+    if(!Y.length){cas='Cruz amarilla: arriba solo hay un punto';goal='Del punto saldrá una L.'}
+    else if((Y[1]-Y[0])==2){st(UK(Y[0]?0:1),'La raya tiene que ir de izquierda a derecha.');cas='Cruz amarilla: arriba hay una raya';goal='De la raya saldrá la cruz.'}
+    else{const i=Y[0]==0&&Y[1]==3?3:Y[0];st(UK(i-2),'La L tiene que quedar con un amarillo atrás y otro a la izquierda.');cas='Cruz amarilla: arriba hay una L';goal='De la L saldrá una raya.'}
+    seq(0);return{last:1,cas,goal,hl,only:true,steps:P}}
+  let best=null;for(const k of[0,1,3,2]){const t=k?apply(s,UK(k)):s,M=N.filter(i=>uEdge(t,i,SIDE[i])==cen(i));if(!best||M.length>best.M.length)best={k,M}}
+  const{k,M}=best,hl=M.map(i=>'Y'+cen(i));
+  if(M.length<4){const opp=M[1]-M[0]==2,i=opp?M[0]:M[0]==0&&M[1]==3?3:M[0];
+    st(UK(k),'Así coinciden 2 aristas con el color de su centro.');
+    st(YK(i),opp?'Para tener delante una de las que coinciden.'+nf:'Para tener las que coinciden delante y a la derecha.'+nf);seq(1);
+    return{last:2,cas:`Aristas: coinciden 2, y están ${opp?'separadas':'juntas'}`,goal:opp?'Las dos quedarán juntas. Luego se repite.':'Después coincidirán las cuatro.',hl,steps:P}}
+  if(k){st(UK(k),'Así las cuatro aristas coinciden con sus centros.');return{last:2,cas:'Aristas: ya casi están',goal:'',hl,steps:P}}
+  const C=N.filter(j=>placed(s,j));
+  if(C.length<4){const j=C[0];if(j!=null)st(YK(j-3),'Para tener la esquina que ya está en su sitio arriba, delante y a la izquierda.'+nf);seq(2);
+    return{last:3,cas:j!=null?'Esquinas: hay una en su sitio':'Esquinas: ninguna está en su sitio',goal:j!=null?'Las otras tres cambian de sitio.':'Después habrá una en su sitio.',hl:j!=null?[uCorn(s,j).join('')]:[],steps:P}}
+  // girar las esquinas: un solo plan hasta terminar, porque por el camino se desordena lo de abajo
+  const bad=t=>N.filter(j=>uCorn(t,j)[0]!='Y');let r=0,B=bad(s);if(!B.length)return null;
+  st(YK(B[0]),'Para tener una esquina mal girada arriba, delante y a la derecha.'+nf,{h:uCorn(s,B[0]).join('')});
+  while(true){B=bad(z);if(!B.length)break;const j=B[0],h=uCorn(z,j).join('');st(UK(j),'Trae la siguiente esquina mal girada. No gires el cubo entero.',{h});
+    let t=z,n=0;do{for(const m of SEQ)t=apply(t,m);n++}while(uCorn(t,0)[0]!='Y');for(let v=1;v<=n;v++){r++;for(const m of SEQ)st(m,'',{r,v,n,h})}}
+  for(let u=0;u<4;u++){const m=UK(u);if(solved(m?apply(z,m):z)){st(m,'Haz coincidir los colores de los lados… ¡y listo!',{h:''});break}}
+  return{last:4,cas:'Último paso: girar las esquinas',goal:'',hl:[],steps:P}}
+// ---- modo avanzado (F2L): cada esquina con su arista, con el amarillo arriba ----
+const invQ=q=>[...q].reverse().map(m=>m[1]=='2'?m:m[1]=="'"?m[0]:m+"'"),goQ=(s,q)=>q.reduce((a,m)=>apply(a,m),s);
+// la pareja, por la posición de sus 5 pegatinas: blanco, delante y derecha de la esquina; delante y derecha de la arista
+const pairAt=(s,j)=>{const A=at(s,SIDE[j],SIDE[j]),B=at(s,SIDE[(j+1)%4],SIDE[(j+1)%4]),c=locate(s,'W'+A+B),e=locate(s,A+B),f=(l,x)=>l.find(i=>s[i]==x);return[f(c,'W'),f(c,A),f(c,B),f(e,A),f(e,B)]};
+const GES=[];for(const u of['U','U2',"U'"]){GES.push(['R',u,"R'"],["F'",u,'F'])}
+const PRE=[[],['U'],["U'"],['U2']],TAB=new Map;
+{const mv=(t,q)=>q.reduce((a,m)=>a.map(i=>perm(m)[i]),t),goal=pairAt(apply(SOLVED,'z2'),0);TAB.set(goal+'',{d:0,n:0});let fr=[goal];
+ // las secuencias del libro tienen preferencia cuando la posición es exactamente la suya
+ const book=new Map(["U2 F' U' F U' F' U F","U2 R U R' U R U' R'","U' R U R' U2 R U' R'","U F' U' F U2 F' U F","U' R U R' U R U R'"].map(t=>{const q=t.split(' ');return[mv(goal,invQ(q))+'',q.slice(0,4)]}));
+ for(let d=1;d<5&&fr.length;d++){const nx=new Map;for(const z of fr)for(const a of PRE)for(const g of GES){const q=[...a,...g],t=mv(z,invQ(q)),k=t+'',n=TAB.get(z+'').n+q.length;if(TAB.has(k))continue;const o=nx.get(k),bk=book.get(k)+''==q+'';if(!o||bk||(!o.bk&&n<o.n))nx.set(k,{t,q,d,n,bk})}for(const[k,o]of nx)TAB.set(k,o);fr=[...nx.values()].map(o=>o.t)}}
+const PAIRS=['RB','BO','OG','GR'],slotOf=(s,k)=>SIDE.findIndex((d,j)=>k.includes(at(s,d,d))&&k.includes(at(s,SIDE[(j+1)%4],SIDE[(j+1)%4])));
+const pairOK=(s,k)=>[...locate(s,'W'+k),...locate(s,k)].every(i=>s[i]==at(s,SL[i].n,SL[i].n));
+const hole=i=>{const p=SL[i].p;return p[1]==1?-1:SIDE.findIndex((d,j)=>{const e=add(d,SIDE[(j+1)%4]);return e[0]==p[0]&&e[2]==p[2]})};
+const spotName=i=>{const p=SL[i].p,h=['delante a la derecha','detrás a la derecha','detrás a la izquierda','delante a la izquierda'];return(p[1]==1?'arriba':p[1]?'abajo':'en el medio')+', '+(p[0]&&p[2]?h[SIDE.findIndex((d,j)=>{const e=add(d,SIDE[(j+1)%4]);return e[0]==p[0]&&e[2]==p[2]})]:['delante','a la derecha','detrás','a la izquierda'][SIDE.findIndex(d=>d[0]==p[0]&&d[2]==p[2])])};
+function planP(s,k){const P=[],nf=' No gires ninguna cara.';let z=s,r=0,lift=0;const turn=(m,t)=>{if(m){P.push({m,t,c:''});z=apply(z,m)}},grp=(q,c,g)=>{r++;for(const m of q)P.push({m,t:'',r,n:1,c,g});z=goQ(z,q)};
+  const c0=locate(s,'W'+k),e0=locate(s,k);
+  P.push({m:'',t:`Esquina: ${spotName(c0[0])}. Arista: ${spotName(e0[0])}.`,c:'',see:[...c0,...e0]});
+  // piezas metidas en el hueco de otra pareja: primero se suben
+  for(let g=0;g<3;g++){const h=slotOf(z,k),far=[locate(z,'W'+k)[0],locate(z,k)[0]].map(hole).filter(x=>x>=0&&x!=h);if(!far.length)break;
+    turn(YK(far[0]),'Para tener delante a la derecha el hueco donde está metida la pieza.'+nf);let b=null;
+    for(const a of PRE)for(const u of GES){const q=[...a,...u],t=goQ(z,q),o=TAB.get(pairAt(YK(slotOf(t,k))?apply(t,YK(slotOf(t,k))):t,0)+''),v=(o?o.d*10+o.n:90)+q.length;if(!b||v<b.v)b={v,q}}
+    grp(b.q,'Hay una pieza metida en otro hueco','Primero se sube a la capa de arriba.');lift++}
+  turn(YK(slotOf(z,k)),'Para tener el sitio de la pareja delante a la derecha.'+nf);
+  const kind=()=>{const c=locate(z,'W'+k),e=locate(z,k),up=l=>z[l.find(i=>SL[i].n[1]==1)];if(hole(c[0])>=0||hole(e[0])>=0)return'Hay piezas en su hueco, pero mal puestas';return up(c)=='W'?'Caso 1: el blanco de la esquina mira arriba':up(c)==up(e)?'Caso 2: las dos tienen el mismo color arriba':'Caso 3: tienen distinto color arriba'};
+  let o,cas='';while((o=TAB.get(pairAt(z,0)+'')).d){const ks=kind();if(!cas||cas.startsWith('Hay piezas'))cas=ks;const nx=goQ(z,o.q),c=locate(nx,'W'+k),e=locate(nx,k);
+    // ¿quedan juntas? la arista toca a la esquina y coinciden sus dos colores
+    const join=e.every(i=>c.some(x=>nx[x]==nx[i]&&String(SL[x].n)==String(SL[i].n)))&&SL[c[0]].p.reduce((t,v,i)=>t+Math.abs(v-SL[e[0]].p[i]),0)==1;
+    grp(o.q,cas,o.d==1?'La pareja entra en su sitio.':join?'La esquina y la arista quedan juntas.':cas.startsWith('Hay piezas')&&hole(c[0])<0&&hole(e[0])<0?'Las dos quedan arriba.':'Quedan preparadas para entrar.')}
+  return{pr:true,pair:k,cas:'',goal:'',hl:[],steps:P}}
+const nextP=s=>PAIRS.filter(k=>!pairOK(s,k)).map(k=>planP(s,k)).sort((a,b)=>a.steps.length-b.steps.length)[0]||null;
+// en qué parte va el cubo y qué toca después (adv: modo avanzado)
+const whiteUp=s=>at(s,UP,UP)=='W'?s:apply(s,'z2');
+const phase=(t,adv)=>{const s=whiteUp(t);if(!crossOK(s))return 0;if(adv)return!midOK(s)?1:solved(s)?3:2;return!layerOK(s)?1:!midOK(s)?2:solved(s)?4:3};
+const flip=(w,o)=>({cas:w=='W'?'Primero, el blanco arriba':'Empiezan las parejas',goal:'',hl:[],turn:true,steps:[{m:'z2',ttl:'Dale la vuelta al cubo: '+(w=='W'?'blanco':'amarillo')+' arriba',t:'Como una rueda: la cara de delante no cambia. '+(w=='W'?'Queda el blanco arriba.':'La cruz blanca queda abajo.')}],...o});
+const startPh=(s,adv)=>{const p=phase(s,adv),w=at(s,UP,UP)=='W';if(adv&&p==1)return w?flip('Y',{pr:true}):nextP(s);if(p==0||(!adv&&p<3))return w?[next,nextC,nextM][p](s):flip('W',{});return p==(adv?3:4)?null:planL(s)};
+const follow=(s,pl,adv)=>pl.last!=null?(solved(s)?null:planL(s)):pl.turn?startPh(s,adv):pl.pr?nextP(s):pl.mid?nextM(s,pl.k):pl.k?nextC(s,pl.k):next(s,pl.c);
+const rnd=n=>Math.floor(Math.random()*n);
+function scramble(){let s=SOLVED,l='';for(let i=0;i<25;){const f='RLUDFB'[rnd(6)];if(f==l)continue;l=f;s=apply(s,f+['',"'",'2'][rnd(3)]);i++}return next(s)?s:scramble()}
+// comprobación del cubo pintado: null si está bien, o {t,bad}
+const parity=a=>{let r=0;a.forEach((v,i)=>{for(let j=i+1;j<a.length;j++)r^=v>a[j]});return r&1};
+function order(ix){const{p}=SL[ix[0]],f=k=>ix.find(i=>SL[i].n[k]);if(ix.length==2){const a=f(1)??f(2);return[a,ix.find(i=>i!=a)]}return p[0]*p[1]*p[2]>0?[f(1),f(0),f(2)]:[f(1),f(2),f(0)]}
+function check(s){
+  const n={};for(const c of s)n[c]=(n[c]||0)+1;const w=[...'WYROBG'].filter(c=>n[c]!=9);
+  if(w.length)return{t:'Tiene que haber 9 cuadros de cada color, y ahora hay '+w.map(c=>`${n[c]||0} de color ${NAME[c]}`).join(', ').replace(/, ([^,]*)$/,' y $1')+'.',bad:[]};
+  let par=[],tw=[0,0],bad=[],seen={},dup=[];
+  for(const len of[2,3]){const slots=Object.values(cubies).filter(x=>x.length==len).map(order),pcs=slots.map(o=>o.map(i=>SOLVED[i]).join('')),pm=[];
+    for(const o of slots){const g=o.map(i=>s[i]).join('');let hit=-1,t=0;for(let k=0;k<len&&hit<0;k++){hit=pcs.indexOf(g.slice(k)+g.slice(0,k));t=k}
+      if(hit<0){bad.push(...o);continue}if(seen[len+'_'+hit]){dup.push(...o,...seen[len+'_'+hit])}seen[len+'_'+hit]=o;pm.push(hit);tw[len-2]+=t}
+    par.push(parity(pm))}
+  if(bad.length)return{t:'Las piezas marcadas tienen una mezcla de colores que no existe. Mira esos cuadros en tu cubo: alguno está cambiado.',bad};
+  if(dup.length)return{t:'Las piezas marcadas salen repetidas. Mira esos cuadros en tu cubo: alguno está cambiado.',bad:dup};
+  if(tw[0]%2||tw[1]%3||par[0]!=par[1])return{t:'Todas las piezas existen, pero el cubo no puede quedar así. Lo normal es que haya dos colores cambiados en una misma pieza, o una cara copiada girada. Repasa cara a cara.',bad:[]};
+  return null}
+// ---- lectura del cubo con la cámara ----
+const lab=(r,g,b)=>{const f=v=>{v/=255;return v>.04045?((v+.055)/1.055)**2.4:v/12.92},h=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;r=f(r);g=f(g);b=f(b);
+  const x=h((.4124*r+.3576*g+.1805*b)/.9505),y=h(.2126*r+.7152*g+.0722*b),z=h((.0193*r+.1192*g+.9505*b)/1.089);return[116*y-16,500*(x-y),200*(y-z)]};
+const dist=(p,q)=>Math.hypot(.45*(p[0]-q[0]),p[1]-q[1],p[2]-q[2]);
+const REF={W:lab(225,225,225),Y:lab(235,205,30),R:lab(185,25,40),O:lab(245,110,30),B:lab(20,80,190),G:lab(20,150,75)};
+// varios tonos por color: pegatinas distintas, luz cálida, fría o escasa
+const TONES=Object.entries({W:[[225,225,225],[238,225,205],[180,175,165],[195,210,230],[120,118,115]],Y:[[235,205,30],[250,235,10],[190,180,10],[205,240,60],[150,130,20]],R:[[185,25,40],[240,45,30],[150,25,22],[110,18,22]],O:[[245,110,30],[255,132,0],[205,100,10],[190,125,45],[140,75,15]],B:[[20,80,190],[35,110,175],[75,145,190],[60,140,240],[15,50,110],[45,85,110]],G:[[20,150,75],[60,185,60],[90,200,70],[60,195,125],[25,95,45]]}).flatMap(([c,l])=>l.map(v=>[c,lab(...v)]));
+const tone=q=>{let b='W',m=1/0;for(const[c,v]of TONES){const d=dist(q,v);if(d<m){m=d;b=c}}return b};
+const nearest=(q,T)=>T?Object.keys(REF).reduce((a,c)=>dist(q,T[c])<dist(q,T[a])?c:a,'W'):tone(q);
+// adapta los seis colores a tu cubo y a la luz que haya
+function tune(Q){let T=null;for(let t=0;t<4;t++){const A={};for(const c in REF)A[c]=[REF[c].map(v=>v*.6),.6];for(const q of Q){const a=A[nearest(q,T)];q.forEach((v,j)=>a[0][j]+=v);a[1]++}T={};for(const c in A)T[c]=A[c][0].map(v=>v/A[c][1])}return T}
+// busca una cara 3x3 en una imagen pequeña (RGBA), probando tres inclinaciones; devuelve {pts:[4 esquinas],v,c:[9 colores]} o null
+function turned(d,W,H,t){const o=new Uint8ClampedArray(d.length),c=Math.cos(t),s=Math.sin(t),X=W/2,Y=H/2;
+  for(let y=0,k=0;y<H;y++)for(let x=0;x<W;x++,k+=4){const u=Math.round(X+c*(x-X)-s*(y-Y)),v=Math.round(Y+s*(x-X)+c*(y-Y));if(u>=0&&v>=0&&u<W&&v<H){const j=(v*W+u)*4;o[k]=d[j];o[k+1]=d[j+1];o[k+2]=d[j+2]}}return o}
+function seek(d,W,H){let b=null;for(const t of[0,-.14,.14]){const r=seek1(t?turned(d,W,H,t):d,W,H);if(r&&(!b||r.v>b.v+(t?.01:0))){b=r;b.t=t}}
+  if(!b||b.v<.6)return null;b.c=b.P.map(p=>lab(p[0],p[1],p[2]));if(b.c.some(q=>Math.hypot(q[1],q[2])<9&&q[0]<26))return null;
+  const c=Math.cos(b.t),s=Math.sin(b.t);b.pts=[[0,0],[1,0],[1,1],[0,1]].map(([i,j])=>{const x=b.x+i*b.S-W/2,y=b.y+j*b.S-H/2;return[W/2+c*x-s*y,H/2+s*x+c*y]});return b}
+function seek1(d,W,H){
+  const w=W+1,I=[0,1,2,3].map(()=>new Float64Array(w*(H+1)));
+  for(let y=0,k=0;y<H;y++){let r=0,e=0,f=0,h=0;for(let x=0;x<W;x++,k+=4){const a=d[k],b=d[k+1],c=d[k+2],i=(y+1)*w+x+1;r+=a;e+=b;f+=c;h+=a*a+b*b+c*c;I[0][i]=I[0][i-w]+r;I[1][i]=I[1][i-w]+e;I[2][i]=I[2][i-w]+f;I[3][i]=I[3][i-w]+h}}
+  const box=(x0,y0,x1,y1)=>{x0=Math.max(0,Math.round(x0));y0=Math.max(0,Math.round(y0));x1=Math.min(W,Math.max(x0+1,Math.round(x1)));y1=Math.min(H,Math.max(y0+1,Math.round(y1)));if(x0>=W)x0=W-1;if(y0>=H)y0=H-1;const a=y0*w+x0,b=y0*w+x1,c=y1*w+x0,e=y1*w+x1,n=(x1-x0)*(y1-y0),g=j=>(I[j][e]-I[j][b]-I[j][c]+I[j][a])/n;return[g(0),g(1),g(2),g(3)]};
+  const lum=p=>.3*p[0]+.59*p[1]+.11*p[2],df=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),m=Math.min(W,H);let best=null;
+  for(let S=m*.38;S<m*.97;S*=1.07){const c=S/3,st=Math.max(1.5,S/30),q=c*.29,g=Math.max(.8,c*.05),n=c*.2;
+    for(let y=0;y+S<=H;y+=st)next:for(let x=0;x+S<=W;x+=st){const P=[];let sd=0;
+      for(let k=0;k<9;k++){const cx=x+(k%3+.5)*c,cy=y+((k/3|0)+.5)*c,p=box(cx-q,cy-q,cx+q,cy+q),v=Math.sqrt(Math.max(0,p[3]-p[0]**2-p[1]**2-p[2]**2));if(v>(k==4?60:44)||lum(p)<11)continue next;sd+=Math.min(1,v/40);P.push(p)}
+      // cada línea entre cuadros: o es más oscura, o el color cambia justo ahí
+      let ev=0,low=0,out=0;const row=[0,0,0],col=[0,0,0];const line=(vert,l,o)=>{const s=(a,b)=>vert?box(x+l+a,y+o-q,x+l+b,y+o+q):box(x+o-q,y+l+a,x+o+q,y+l+b),A=s(-n,-n/2),B=s(n/2,n),M=s(-g,g);return Math.max(Math.min(1,Math.max(0,Math.min(lum(A),lum(B))-lum(M))/16),Math.min(1,df(A,B)/70))};
+      for(let r=0;r<3;r++)for(let k=1;k<3;k++)for(const v of[true,false]){const e=line(v,k*c,(r+.5)*c);ev+=e;if(e<.25)low++;(v?row:col)[r]+=e/2}
+      if(low>2)continue;for(let r=0;r<3;r++)for(const v of[true,false])out+=line(v,0,(r+.5)*c)+line(v,S,(r+.5)*c);
+      const v=(ev/12+.35*out/12)/1.35-.5*sd/9+.06*S/m+.45*(Math.min(...row,...col)-.6);if(!best||v>best.v)best={x,y,S,v,P}}}
+  return best}
+const mean=(A)=>A[0].map((_,k)=>[0,1,2].map(j=>A.reduce((s,a)=>s+a[k][j],0)/A.length));
+const gap=(a,b)=>a.reduce((s,q,k)=>s+dist(q,b[k]),0)/9;
+const TURN9=[...Array(4)].reduce((a,_,i)=>(a.push(i?a[i-1].map((_,k)=>a[i-1][[6,3,0,7,4,1,8,5,2][k]]):[0,1,2,3,4,5,6,7,8]),a),[]);
+// junta lecturas seguidas iguales; cada cara puede tener varias lecturas y se elige la combinación que dé un cubo posible
+function Reader(need){const R={cl:[],run:[]};
+  // una cara vale cuando se ve igual en varias de las últimas imágenes
+  R.push=f=>{R.run.push(f?f.c:null);if(R.run.length>7)R.run.shift();if(!f)return null;
+    const m=R.run.filter(c=>c&&gap(c,f.c)<10);return m.length<need?null:R.add(mean(m),1)};
+  R.add=(c,w)=>{for(const o of R.cl)for(const t of TURN9){const z=t.map(k=>c[k]);if(gap(o.c,z)<11){o.c=mean([...Array(Math.min(o.n,6)).fill(o.c),z]);o.n+=w;return o}}
+    const o={c,n:w};R.cl.push(o);return o};
+  R.by=()=>{const g={},T=tune(R.cl.filter(o=>o.n>1||R.cl.length<7).flatMap(o=>o.c));R.T=T;for(const o of [...R.cl].sort((a,b)=>b.n-a.n)){const f=nearest(o.c[4],T);(g[f]=g[f]||[]).push(o)}return g};
+  // prueba combinaciones de seis caras con centros distintos hasta que salga un cubo que exista
+  R.solve=IX=>{const L=[...R.cl].sort((a,b)=>b.n-a.n).slice(0,10),C=[];(function p(i,S,w){if(S.length==6)return C.push([w,S]);for(let k=i;k<L.length;k++)if(S.every(o=>dist(o.c[4],L[k].c[4])>9))p(k+1,[...S,L[k]],w+Math.min(L[k].n,6))})(0,[],0);
+    if(!C.length)return null;C.sort((a,b)=>b[0]-a[0]);const t0=performance.now();let first=null;
+    for(const tries of[0,60])for(const[,S]of C.slice(0,tries?4:60)){const z=solveFaces(S.map(o=>o.c),IX,tries);if(z.r.length)return z;first=first||z;if(performance.now()-t0>700)return first}return first};
+  return R}
+// reparto con cupo de n por color (algoritmo húngaro)
+function assign(C){const n=C.length,u=Array(n+1).fill(0),v=Array(n+1).fill(0),p=Array(n+1).fill(0),way=Array(n+1).fill(0);
+  for(let i=1;i<=n;i++){p[0]=i;let j0=0;const mv=Array(n+1).fill(1/0),us=Array(n+1).fill(false);do{us[j0]=true;const i0=p[j0];let dl=1/0,j1=0;for(let j=1;j<=n;j++)if(!us[j]){const c=C[i0-1][j-1]-u[i0]-v[j];if(c<mv[j]){mv[j]=c;way[j]=j0}if(mv[j]<dl){dl=mv[j];j1=j}}for(let j=0;j<=n;j++)if(us[j]){u[p[j]]+=dl;v[j]-=dl}else mv[j]-=dl;j0=j1}while(p[j0]);do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0)}
+  const r=[];for(let j=1;j<=n;j++)r[p[j]-1]=j-1;return r}
+// prueba los giros posibles de cada cara hasta que salga un cubo que exista
+function fit(cols,IX){const O=[...'RBOGWY'],s=Array(54).fill('.'),out=new Set,E=Object.values(cubies).filter(x=>x.length>1);
+  const good=()=>{const S={};for(const x of E){let g='';for(const i of x){if(s[i]=='.'){g='';break}g+=s[i]}if(!g)continue;g=[...g].sort().join('');if(S[g]||!REAL.has(g))return false;S[g]=1}return true};
+  (function rec(f){if(out.size>1)return;if(f==6){const z=s.join('');if(!check(z))out.add(z);return}
+    for(let r=0;r<4;r++){IX[O[f]].forEach((i,k)=>s[i]=cols[O[f]][TURN9[r][k]]);if(good())rec(f+1)}IX[O[f]].forEach(i=>s[i]='.')})(0);return[...out]}
+const REAL=new Set(Object.values(cubies).filter(x=>x.length>1).map(x=>x.map(i=>SOLVED[i]).sort().join('')));
+function solveFaces(F,IX,tries=60){const L=[...'WYROBG'],near=(q,x)=>{let m=1/0;for(const[c,v]of TONES)if(c==x)m=Math.min(m,dist(q,v));return m},D=F.map(f=>L.map(x=>near(f[4],x))),perms=[];
+  (function p(a,c){if(a.length==6)return perms.push([c,a]);L.forEach((x,i)=>{if(!a.includes(x))p([...a,x],c+D[a.length][i])})})([],0);perms.sort((a,b)=>a[0]-b[0]);
+  let first=null;for(const[,nm]of perms.slice(0,tries?2:4)){const q=[];F.forEach((c,f)=>c.forEach((v,k)=>k!=4&&q.push({f,k,v})));
+    const cen={},off=F.map(()=>[0,0,0]),at=o=>o.v.map((v,j)=>v-off[o.f][j]);nm.forEach((x,f)=>cen[x]=F[f][4]);
+    for(let t=0;t<5;t++){const a=assign(q.map(o=>{const v=at(o);return L.flatMap(x=>Array(8).fill(dist(v,cen[x])))}));q.forEach((o,i)=>o.x=L[a[i]>>3]);
+      const all=[...q,...nm.map((x,f)=>({f,x,v:F[f][4]}))];for(const x of L){const m=all.filter(o=>o.x==x).map(at);cen[x]=[0,1,2].map(j=>m.reduce((s,v)=>s+v[j],0)/9)}
+      // cada cara puede tener su propia luz
+      F.forEach((_,f)=>{const m=all.filter(o=>o.f==f);off[f]=[0,1,2].map(j=>.7*m.reduce((s,o)=>s+o.v[j]-cen[o.x][j],0)/9)})}
+    const cols={};nm.forEach((x,f)=>{cols[x]=Array(9);cols[x][4]=x});q.forEach(o=>cols[nm[o.f]][o.k]=o.x);first=first||{r:[],cols};
+    let r=fit(cols,IX);if(!r.length&&tries){const sw=[];q.forEach((o,i)=>q.forEach((p,j)=>{if(i<j&&o.x!=p.x)sw.push([dist(at(o),cen[p.x])+dist(at(p),cen[o.x])-dist(at(o),cen[o.x])-dist(at(p),cen[p.x]),o,p])}));
+      sw.sort((a,b)=>a[0]-b[0]);for(const[,o,p]of sw.slice(0,tries)){const z=JSON.parse(JSON.stringify(cols));z[nm[o.f]][o.k]=p.x;z[nm[p.f]][p.k]=o.x;r=fit(z,IX);if(r.length)break}}
+    if(r.length)return{r,cols}}
+  return first}
+//</logic>
+</script>
+<script>{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const FACES=[['R',[0,0,1],[0,1,0],'Coge el cubo con el blanco arriba y el rojo delante.'],
+['B',[1,0,0],[0,1,0],'Gira el cubo entero hasta tener el azul delante. El blanco sigue arriba.'],
+['O',[0,0,-1],[0,1,0],'Gira el cubo entero otra vez, hasta tener el naranja delante. El blanco sigue arriba.'],
+['G',[-1,0,0],[0,1,0],'Gira el cubo entero otra vez, hasta tener el verde delante. El blanco sigue arriba.'],
+['W',[0,1,0],[0,0,-1],'Vuelve a poner el rojo delante. Ahora inclina el cubo hacia ti hasta ver el blanco de frente. El rojo queda abajo.'],
+['Y',[0,-1,0],[0,0,1],'Pon otra vez el rojo delante y el blanco arriba. Ahora inclina el cubo hacia atrás hasta ver el amarillo de frente. El rojo queda arriba.']]
+.map(([c,n,u,how])=>{const r=[u[1]*n[2]-u[2]*n[1],u[2]*n[0]-u[0]*n[2],u[0]*n[1]-u[1]*n[0]];return{c,u,how,ix:[...Array(9)].map((_,k)=>AT[key(n.map((v,i)=>v+u[i]*(1-(k/3|0))+r[i]*(k%3-1)),n)])}});
+const blank=()=>SL.map(s=>s.p.filter(Boolean).length==1?colOf(s.n):'.').join('');
+let G={scr:'home',P:blank(),f:0,k:0,s:null,pl:null,i:0,h:[],demo:false,bad:[],msg:''},busy=false,home=scramble();
+const K='guia-cubo-1',save=()=>{try{localStorage.setItem(K,JSON.stringify(G))}catch(e){}};
+
+// cubo 3D dibujado a mano en un lienzo: cada capa es un bloque y se pinta de la más lejana a la más cercana
+const cv=$('cube'),cc=cv.getContext('2d'),HUE={W:'#ffffff',Y:'#ffd500',R:'#c8102e',O:'#ff6a13',B:'#0a4fd0',G:'#0a9b48','.':'#3a3f49'},FAR=15;
+let S=30,CW=0,CH=0,cur={s:SOLVED,hl:[],to:[]},turnA=null,arrow='',seenA=[-28,-34],asked=false;
+const paint=()=>{if(!asked){asked=true;requestAnimationFrame(()=>{asked=false;render()})}};
+// un cuadrado de esquinas redondeadas en coordenadas de la pegatina (-.5 a .5)
+const tile=(d,rd)=>{const o=[],h=.5-d;for(const[sx,sy,a0]of[[1,1,0],[-1,1,90],[-1,-1,180],[1,-1,270]])for(let k=0;k<=5;k++){const a=(a0+k*18)*Math.PI/180;o.push([sx*(h-rd)+rd*Math.cos(a),sy*(h-rd)+rd*Math.sin(a)])}return o};
+const T0=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],T1=tile(.055,.13),T2=tile(.135,.08),T3=tile(.18,.06),T4=tile(.1,.1);
+function render(){if(!CW)return;const[a,b]=seenA.map(v=>v*Math.PI/180),ca=Math.cos(-a),sa=Math.sin(-a),cb=Math.cos(b),sb=Math.sin(b);
+ const see=([x,y,z])=>{const X=x*cb+z*sb,Z=z*cb-x*sb;return[X,y*ca-Z*sa,y*sa+Z*ca]},cx=CW/2-(G.scr=='home'?S*.7:0),cy=CH/2+(seenA[0]>0?S*.22:0);
+ const pt=v=>{const q=see(v),k=FAR/(FAR-q[2]);return[cx+q[0]*S*k,cy-q[1]*S*k]};
+ // la cámara, vista desde el cubo
+ const eye=[-FAR*ca*sb,FAR*sa,FAR*ca*cb];
+ const spinV=(v,t)=>{if(!t)return v;const c=Math.cos(t.a),n=Math.sin(t.a),[x,y,z]=v;return t.x=='x'?[x,y*c-z*n,y*n+z*c]:t.x=='y'?[x*c+z*n,y,z*c-x*n]:[x*c-y*n,x*n+y*c,z]};
+ cc.setTransform(cv.width/CW,0,0,cv.height/CH,0,0);cc.clearRect(0,0,CW,CH);cc.lineJoin='round';
+ const poly=P=>{cc.beginPath();P.forEach((p,i)=>i?cc.lineTo(...p):cc.moveTo(...p));cc.closePath()};
+ const ax=turnA?AX[turnA.x]:1,L=[-1,0,1].sort((p,q)=>Math.abs(eye[ax]-q)-Math.abs(eye[ax]-p));
+ for(const l of L){const t=turnA&&(!turnA.l||turnA.l==l)?turnA:null,e=t?spinV(eye,{x:t.x,a:-t.a}):eye,whole=!turnA||!turnA.l;
+  for(let f=0;f<3;f++)for(const g of[-1,1]){const n=[0,0,0];n[f]=g;
+   if(f==ax){if(whole&&l!=g)continue}
+   const d=f==ax?l*1+g*.5:g*1.5;if(e[f]*g<=d*g)continue; // cara que mira hacia el otro lado
+   const u=[0,0,0],v=[0,0,0];u[(f+1)%3]=1;v[(f+2)%3]=1;
+   for(const i of[-1,0,1])for(const j of[-1,0,1]){const c=[0,0,0];c[f]=f==ax?l:g;c[(f+1)%3]=i;c[(f+2)%3]=j;if(f!=ax&&c[ax]!=l)continue;
+    const at3=([p,q])=>pt(spinV(c.map((w,m)=>w+n[m]*.5+u[m]*p+v[m]*q),t));
+    cc.fillStyle=cc.strokeStyle='#15171a';cc.lineWidth=1.2;poly(T0.map(at3));cc.fill();cc.stroke();
+    if(f==ax&&l!=g)continue;const id=AT[key(c,n)];cc.fillStyle=HUE[cur.s[id]];poly(T1.map(at3));cc.fill();
+    if(cur.hl.includes(id)){cc.fillStyle='#ff7a00';poly(T1.map(at3));cc.fill();cc.fillStyle='#15171a';poly(T2.map(at3));cc.fill();cc.fillStyle=HUE[cur.s[id]];poly(T3.map(at3));cc.fill()}
+    else if(cur.to.includes(id)){poly(T4.map(at3));cc.lineWidth=S*.09;cc.strokeStyle='#fff';cc.stroke();cc.setLineDash([S*.13,S*.1]);cc.strokeStyle='#ff7a00';cc.stroke();cc.setLineDash([])}}}}
+ if(arrow&&eye[2]>1.5){const Ls=lines(arrow).map(P=>P.map(([x,y])=>pt([(x-150)/100,(150-y)/100,1.52])));cc.lineCap='round';
+  for(const[w,c]of[[.27,'#fff'],[.155,'#e00020']]){cc.lineWidth=w*S;cc.strokeStyle=c;for(const P of Ls){cc.beginPath();P.forEach((p,i)=>i?cc.lineTo(...p):cc.moveTo(...p));cc.stroke()}}}}
+// convierte el dibujo de una flecha en puntos
+const LN={},lines=d=>LN[d]||(LN[d]=d.split('M').filter(Boolean).map(x=>{const e=document.createElementNS('http://www.w3.org/2000/svg','path');e.setAttribute('d','M'+x);const n=e.getTotalLength(),o=[],k=Math.ceil(n/3);for(let i=0;i<=k;i++){const p=e.getPointAtLength(n*i/k);o.push([p.x,p.y])}return o}));
+const draw=(s,hl=[],to=[])=>{cur={s,hl,to};paint()};
+let view=[-28,-34],glide=0;const look=(a,b)=>{view=[a,b];const id=++glide,[p,q]=seenA,t0=performance.now(),ms=calm?1:500;if(p==a&&q==b)return paint();
+ const f=t=>{if(id!=glide)return;const k=Math.min(1,Math.max(0,(t-t0)/ms)),v=1-(1-k)**3;seenA=[p+(a-p)*v,q+(b-q)*v];render();if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+const spin=(m,from,to,ms)=>new Promise(ok=>{const o=parse(m),t0=performance.now();if(calm)ms=1;
+ const f=t=>{const k=quit?1:Math.min(1,Math.max(0,(t-t0)/ms)),v=k<.5?2*k*k:1-((2-2*k)**2)/2;turnA={x:o.a,l:o.l,a:o.q*Math.PI/2*(from+(to-from)*v)};render();k<1?requestAnimationFrame(f):ok()};requestAnimationFrame(f)});
+const rest=()=>{turnA=null;paint()};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+{let a=null;const st=$('stage');st.onpointerdown=e=>{a=[e.clientX,e.clientY,...seenA];glide++;st.setPointerCapture(e.pointerId)};
+ st.onpointermove=e=>{if(a){seenA=[Math.max(-85,Math.min(85,a[2]-(e.clientY-a[1])*.6)),a[3]+(e.clientX-a[0])*.6];paint()}};
+ st.onpointerup=st.onpointercancel=()=>{if(a){a=null;look(...view)}}}
+
+// flechas
+const line=(d,big)=>{const w=big?9:15;return`<path d="${d}" fill="none" stroke="#fff" stroke-width="${w+11}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e00020" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`};
+const ARR={U:'M262 50H40M72 22L38 50L72 78',"U'":'M38 50H260M228 22L262 50L228 78',U2:'M262 50H40M104 22L70 50L104 78M72 22L38 50L72 78',z2:'M34 170A118 118 0 0 1 266 170M236 138L266 174L296 138',R:'M250 262V40M222 72L250 38L278 72',"R'":'M250 38V260M222 228L250 262L278 228',L:'M50 38V260M22 228L50 262L78 228',"L'":'M50 262V40M22 72L50 38L78 72',F:'M64 108A96 96 0 0 1 236 108M236 62V110H188',D:'M38 250H260M228 222L262 250L228 278',"D'":'M262 250H40M72 222L38 250L72 278',D2:'M38 250H260M196 222L230 250L196 278M228 222L262 250L228 278',
+ "F'":'M236 108A96 96 0 0 0 64 108M64 62V110H112',F2:'M54 150A96 96 0 0 1 246 150M216 118L246 154L276 118'};
+const TRN={y:'M286 14C250 66 60 66 20 20M22 50L18 16L50 24',"y'":'M14 14C50 66 240 66 280 20M278 50L282 16L250 24',y2:'M286 14C250 66 60 66 20 20M22 50L18 16L50 24M50 62L42 32L74 36'};
+const arrows=m=>{arrow=ARR[m]||'';paint();$('turn').innerHTML=TRN[m]?line(TRN[m],1):''};
+
+// pantallas
+function show(){
+ const g=G.scr=='guide',end=g&&!G.pl,paint=['paint','review','scan','help'].includes(G.scr);
+ $('home').hidden=$('bHelp').hidden=G.scr!='home';$('help').hidden=G.scr!='help';$('guide').hidden=!g||end;$('end').hidden=!end;$('paint').hidden=G.scr!='paint';$('review').hidden=G.scr!='review';$('scan').hidden=G.scr!='scan';$('bRet').hidden=!G.s;
+ $('left').hidden=paint;$('app').className=paint?'one':'';$('prog').hidden=$('edges').hidden=!g;$('seen').hidden=true;arrows('');
+ for(const b of $('pick').children)b.setAttribute('aria-checked',!!G.adv==(b.dataset.adv=='1'));
+ if(G.scr=='home'){draw(home);look(-28,-34)}
+ if(g)step();if(G.scr=='paint')paintUI();if(G.scr=='review')reviewUI();save()}
+const spot=(s,pl,x)=>{const up=[0,1,0];if(pl.turn)return{e:{y:1},hl:[],to:[],yaw:-34};
+ if(pl.pair){const h=slotOf(s,pl.pair),A=SIDE[h],B=SIDE[(h+1)%4],m=add(A,B),d=add(m,[0,-1,0]),dn=[0,-1,0];
+  const hl=[...locate(s,'W'+pl.pair),...locate(s,pl.pair)];
+  // para buscarlas: el punto de vista que enseña más pegatinas de las dos piezas
+  const eye=(a,b)=>{const p=-a*Math.PI/180,y=b*Math.PI/180;return[-Math.cos(p)*Math.sin(y),Math.sin(p),Math.cos(p)*Math.cos(y)]},pcs=[hl.slice(0,3),hl.slice(3)];let best=null;
+  for(const[a,b]of[[-28,-34],[-28,34],[-28,-124],[-28,146],[30,-34],[30,34],[30,-124],[30,146]]){const v=eye(a,b),n=pcs.map(l=>l.filter(i=>SL[i].n.reduce((t,w,k)=>t+w*v[k],0)>.2).length),sc=(n[0]?10:0)+(n[1]?10:0)+n[0]+n[1]-(a>0?1.5:0)-(b!=-34?1:0);if(!best||sc>best.sc)best={sc,a,b}}
+  return{e:{y:best.a>0?-1:1},hl,to:[AT[key(d,dn)],AT[key(d,A)],AT[key(d,B)],AT[key(m,A)],AT[key(m,B)]],yaw:best.b}}
+ if(pl.last!=null){const st=x||pl.steps[G.i]||{},L=st.h!=null?(st.h?[st.h]:[]):pl.hl;return{e:{y:1},hl:L.flatMap(c=>locate(s,c)).filter(i=>!pl.only||s[i]=='Y'),to:[],yaw:-34}}if(pl.mid){const e=findMid(s,pl.k),A=SIDE[e.home],B=SIDE[(e.home+1)%4],q=add(A,B);return{e,hl:e.ix,to:[A,B].map(n=>AT[key(q,n)]),yaw:e.y?[-34,-34,146,34][e.j]:[-34,-124,146,34][e.j]}}
+ if(pl.k){const e=findCorner(s,pl.k),A=SIDE[e.home],B=SIDE[(e.home+1)%4],q=add(add(A,B),up);return{e,hl:e.ix,to:[up,A,B].map(n=>AT[key(q,n)]),yaw:[-34,-124,146,34][e.j]}}
+ const e=findEdge(s,pl.c),H=SIDE[e.home],q=add(H,up);return{e,hl:[e.i,e.j],to:[AT[key(q,up)],AT[key(q,H)]],yaw:e.y?[-34,-34,146,34][e.side]:[-34,-124,146,34][e.side]}};
+const names=pl=>{if(pl.last!=null||pl.turn)return'';if(pl.pair)return'pareja '+[...pl.pair].map(c=>FEM[c]).join('-');if(!pl.k)return'arista blanco-'+FEM[pl.c];const[a,b]=[...pl.k].map(c=>FEM[c]);return pl.mid?`arista ${a}-${b}`:`esquina blanca, ${a} y ${b}`};
+const HEX={R:'#c8102e',O:'#ff6a13',B:'#0a4fd0',G:'#0a9b48'};
+const DONE=[['¡Cruz blanca hecha!','Las cuatro aristas blancas están arriba y cada una coincide con el centro de su color.','No muevas el cubo: ahora vienen las cuatro esquinas blancas.','Seguir con la primera capa'],
+ ['¡Primera capa hecha!','La cara blanca está completa y la fila de arriba de cada lado es de un solo color.','Sigue con el blanco arriba: ahora vienen las cuatro aristas del medio.','Seguir con la segunda capa'],
+ ['¡Segunda capa hecha!','Las dos filas de arriba de cada lado son de un solo color. Compruébalo en tu cubo.','Ya solo falta la última capa, la amarilla.','Seguir con la última capa'],
+ ['¡Cubo resuelto!','Las seis caras están completas. ¡Enhorabuena!','Desordénalo y enséñamelo otra vez cuando quieras repetir.','']];
+const DONEA=[[DONE[0][0],DONE[0][1],'Ahora vienen las parejas: cada esquina entra junto a su arista.','Seguir con las parejas'],
+ ['¡Parejas hechas!','Las dos primeras capas están completas, de una sola vez.','Ya solo falta la última capa, igual que en el modo básico.','Seguir con la última capa'],DONE[3]];
+function step(){const s=G.s,pl=G.pl,adv=!!G.adv,ph=phase(s,adv),n=!pl?ph:adv?(pl.last!=null?2:pl.pr?1:0):pl.last!=null?3:pl.mid?2:pl.k?1:pl.turn?ph:0,LB=adv?['Cruz','Parejas','Última capa']:['Cruz','Capa 1','Capa 2','Capa 3'];
+ $('four').innerHTML=LB.map(t=>`<span><b></b>${t}</span>`).join('');
+ [...$('four').children].forEach((e,i)=>e.className=i<n?'ok':i==n?'on':'');
+ const row=pl?(pl.last!=null?3:pl.turn&&!pl.pr?9:n):ph>(adv?2:3)?9:Math.min(2,Math.max(0,ph-1));
+ $('edges').innerHTML=row==9?'':adv&&row==1?PAIRS.map(k=>{const ok=pairOK(s,k);return`<span class="mi ${k[0]}${ok?' ok':''}${pl&&pl.pair==k?' now':''}" style="--d:${HEX[k[1]]}"><s></s>${ok?'<u>✓</u>':''}</span>`}).join(''):row==3?[1,2,3,4].map(i=>`<span class="nu${pl.last>i?' ok':pl.last==i?' now':''}">${i}</span>`).join(''):row?CORN.map(k=>{const ok=(row==2?findMid:findCorner)(s,k).ok;return`<span class="${row==2?'mi':'co'} ${k[0]}${ok?' ok':''}${pl&&pl.k==k?' now':''}" style="--d:${HEX[k[1]]}"><s></s>${ok?'<u>✓</u>':''}</span>`}).join('')
+  :[...'RBOG'].map(c=>{const ok=findEdge(s,c).ok;return`<span class="${c}${ok?' ok':''}${pl&&pl.c==c?' now':''}">${ok?'<u>✓</u>':''}</span>`}).join('');
+ if(!pl){const d=(adv?DONEA:DONE)[Math.max(0,ph-1)];draw(s);look(-34,-34);$('ettl').textContent=d[0];$('etxt').textContent=d[1];$('esub').textContent=d[2];look(-32,-34);$('bGo').hidden=!d[3];$('bGo').textContent=d[3];$('bBack2').hidden=!G.h.length;return}
+ const{e,hl,to,yaw}=spot(s,pl),st=pl.steps[G.i],nm=names(pl);draw(s,hl,to);
+ $('case').textContent=st.c!=null?(st.c&&st.c+'.'):pl.last!=null||pl.turn?pl.cas+'.':pl.k?(st.r?pl.cas+'.':''):CASE[pl.cas]+'.';$('case').hidden=!$('case').textContent;
+ const grp=st.r?pl.steps.filter(x=>x.r==st.r):[],gi=st.r?G.i-pl.steps.findIndex(x=>x.r==st.r):0,all=st.r&&G.seq!==false&&!gi,vez=st.r&&st.n>1?`Vez ${st.v||st.r} de ${st.n}. `:'',left=all&&st.n>1?st.n-(st.v||st.r)+1:0,tw=pl.last!=null;
+ $('app').dataset.all=all?1:'';$('let').hidden=!!all;$('seq').hidden=!all;$('mode').hidden=!st.r||gi>0;$('mode').textContent=all?'De uno en uno':'Todos juntos';
+ $('txt').textContent=((!st.m||st.m=='z2')&&G.fresh&&!G.demo?'Cógelo con el blanco arriba y el rojo delante. ':'')+(left?`Hazlos ${left>1?left+' veces seguidas':'una vez más'}, hasta que la esquina marcada ${tw?'tenga el amarillo arriba':'suba a su sitio, con el blanco arriba'}.`:all?st.g||pl.goal:(st.r?`${vez}Giro ${gi+1} de ${grp.length}. `:'')+st.t);
+ if(!st.m){const low=e.y<0;look(low?30:-28,yaw);
+  const v=[yaw==146||yaw==-124?'por detrás':yaw==34?'por la izquierda':'',low?'desde abajo':''].filter(Boolean).join(' y ');$('seen').hidden=!v;$('seen').textContent='Te lo enseño '+v;
+  $('let').className='sm';$('let').textContent='Busca';$('ttl').textContent='Busca la '+nm}
+ else if(all){look(-28,-34);$('ttl').textContent='Haz estos giros';$('seq').className=grp.length>4?'two'+(grp.length==6?' six':''):'';$('seq').innerHTML=grp.map(x=>`<div><b>${TURN[x.m][0]}</b>${SHORT[x.m]}</div>`).join('')}
+ else{look(-28,-34);arrows(st.m);const[l,t]=TURN[st.m];$('let').className='yz'.includes(st.m[0])?'sm':'';$('let').textContent=l;$('ttl').textContent=st.ttl||t}
+ if(left)$('case').textContent=left>1?'Mientras repites, el cubo se desordena: es normal.':'';$('case').hidden=!$('case').textContent;
+ $('bDone').textContent=left?(tw?'Hecho, ya tiene el amarillo arriba':'Hecho, ya está en su sitio'):st.m?'Hecho':'La he encontrado';$('bShow').disabled=!st.m;$('bShow').textContent=all?'Ver la secuencia':'Ver el giro';$('bBack').disabled=!G.h.length;$('bLost').textContent=G.demo?'Leer mi cubo':'Me he perdido'}
+const SHORT={U:'arriba ←',"U'":'arriba →',U2:'arriba ×2',R:'derecha ↑',"R'":'derecha ↓',L:'izqda. ↓',"L'":'izqda. ↑',D:'abajo →',"D'":'abajo ←',F:'frente ↻',"F'":'frente ↺'};
+function party(){if(calm)return;$('conf').innerHTML=[...Array(70)].map(()=>`<i class="${'WYROBG'[rnd(6)]}" style="left:${rnd(100)}%;animation-delay:${rnd(70)/100}s"></i>`).join('');setTimeout(()=>$('conf').innerHTML='',3000)}
+async function done(all){if(busy)return;const r0=G.pl.steps[G.i],r=r0.r,same=x=>x.r==r||(r0.n>1&&x.r&&x.n==r0.n&&(x.v||x.r)>(r0.v||r));G.h.push([G.s,G.pl,G.i]);if(G.h.length>80)G.h.shift();busy=true;
+ do{const m=G.pl.steps[G.i].m;if(m){arrows('');G.fresh=false;draw(G.s,spot(G.s,G.pl).hl);await spin(m,0,1,all===true?(r0.n>1?170:260):m[1]=='2'?800:500);G.s=apply(G.s,m);rest();draw(G.s,spot(G.s,G.pl).hl)}G.i++}
+ while(all===true&&G.i<G.pl.steps.length&&same(G.pl.steps[G.i]));
+ busy=false;if(G.i>=G.pl.steps.length){G.pl=follow(G.s,G.pl,G.adv);G.i=0;if(!G.pl)party()}show();if(!G.pl)scrollTo(0,0)}
+// enseña el giro o la secuencia entera y vuelve a como estaba
+let quit=false,playing=null;const nap=async ms=>{for(let t=0;t<ms&&!quit;t+=50)await wait(50)};
+function peek(){if(playing){quit=true;return}if(busy||!G.pl)return;const st=G.pl.steps[G.i],all=$('app').dataset.all,L=(all?G.pl.steps.filter(x=>x.r==st.r):[st]).map(x=>x.m);if(!st.m)return;
+ busy=true;quit=false;$('bShow').textContent='Parar';playing=(async()=>{let z=G.s;for(let k=0;k<L.length&&!quit;k++){if(all)[...$('seq').children].forEach((e,i)=>e.className=i==k?'n':'');draw(z,spot(z,G.pl).hl);arrows(L[k]);await nap(all?(L.length>4?450:650):300);arrows('');await spin(L[k],0,1,L[k][1]=='2'?1000:700);z=apply(z,L[k]);rest();draw(z,spot(z,G.pl).hl);await nap(200)}
+  await nap(1100);busy=false;playing=null;quit=false;show()})()}
+const act=f=>async(...a)=>{if(playing){quit=true;await playing}f(...a)};
+function back(){if(busy||!G.h.length)return;[G.s,G.pl,G.i]=G.h.pop();show()}
+function begin(s,demo){G.s=s;G.demo=demo;G.h=[];G.fresh=true;G.pl=next(s);G.i=0;G.scr='guide';show();scrollTo(0,0)}
+const mine=()=>{if(busy)return;G.P=blank();G.f=0;G.k=0;G.bad=[];G.msg='';G.scr='paint';show();scrollTo(0,0)};
+
+function paintUI(){const F=FACES[G.f];$('fnum').textContent=`Cara ${G.f+1} de 6`;$('fttl').textContent=`La cara con el centro ${NAME[F.c]}`;$('fhow').textContent=F.how;
+ const u=colOf(F.u);$('nb').className=u;$('nb').textContent=`Por este lado, el ${NAME[u]}`;
+ $('grid').innerHTML=F.ix.map((i,k)=>`<button class="${G.P[i]=='.'?'':G.P[i]}${k==G.k?' cur':''}" data-k="${k}" ${k==4?'disabled style="opacity:1"':''} aria-label="Cuadro ${k+1}: ${NAME[G.P[i]]||'sin color'}"></button>`).join('');
+ const full=F.ix.every(i=>G.P[i]!='.');$('bNext').disabled=!full;$('bNext').textContent=G.f==5||!G.P.includes('.')?'Repasar':'Siguiente cara'}
+$('pal').innerHTML=[...'WYROBG'].map(c=>`<button class="${c}" data-c="${c}">${NAME[c][0].toUpperCase()+NAME[c].slice(1)}</button>`).join('');
+$('pal').onclick=e=>{const c=e.target.dataset.c;if(!c||G.k<0)return;const F=FACES[G.f],i=F.ix[G.k];G.P=G.P.slice(0,i)+c+G.P.slice(i+1);
+ let n=-1;for(let d=1;d<9;d++){const k=(G.k+d)%9;if(G.P[F.ix[k]]=='.'){n=k;break}}G.k=n;paintUI();save()};
+$('grid').onclick=e=>{const k=e.target.dataset.k;if(k!=null&&k!=4){G.k=+k;paintUI()}};
+const go=f=>{G.f=f;G.k=FACES[f].ix.findIndex(i=>G.P[i]=='.');G.scr='paint';show();scrollTo(0,0)};
+$('bNext').onclick=()=>{if(G.f==5||!G.P.includes('.')){G.scr='review';G.bad=[];G.msg='';show();scrollTo(0,0)}else go(G.f+1)};
+$('bPrev').onclick=()=>{if(G.f)go(G.f-1);else{G.scr=G.s?'guide':'home';show()}};
+function reviewUI(){$('msg').hidden=!G.msg;$('msg').textContent=G.msg;$('net').innerHTML=FACES.map((F,f)=>`<button data-f="${f}"><div>${F.ix.map(i=>`<i class="${G.P[i]}${G.bad.includes(i)?' bad':''}"></i>`).join('')}</div>${NAME[F.c][0].toUpperCase()+NAME[F.c].slice(1)}</button>`).join('')}
+$('net').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.f)};
+$('bCheck').onclick=()=>{const r=check(G.P);if(r){G.msg=r.t;G.bad=r.bad;show();scrollTo(0,0)}else begin(G.P,false)};
+$('bWipe').onclick=$('bMine').onclick=mine;$('bMine2').onclick=$('bLost').onclick=act(()=>{if(busy)return;G.scr='home';show();scrollTo(0,0)});$('bHelp').onclick=()=>{G.scr='help';show();scrollTo(0,0)};$('bHome').onclick=()=>{G.scr='home';show();scrollTo(0,0)};
+$('pick').onclick=e=>{const b=e.target.closest('button');if(!b||!!G.adv==(b.dataset.adv=='1'))return;G.adv=b.dataset.adv=='1';if(G.s){G.pl=phase(G.s,G.adv)?null:startPh(G.s,G.adv);G.i=0;G.h=[]}show()};
+$('bRet').onclick=()=>{G.scr='guide';show()};
+$('bDemo').onclick=()=>begin(home,true);$('bAgain').onclick=()=>begin(scramble(),true);
+$('bDone').onclick=act(()=>done(!!$('app').dataset.all));$('mode').onclick=act(()=>{G.seq=G.seq===false;show()});$('bGo').onclick=()=>{G.h.push([G.s,null,0]);G.pl=startPh(G.s,G.adv);G.i=0;show();scrollTo(0,0)};$('bShow').onclick=peek;$('bBack').onclick=$('bBack2').onclick=act(back);const fitS=new ResizeObserver(()=>{const b=$('stage').getBoundingClientRect();if(b.height){S=Math.max(24,Math.min(b.height/5.15,(b.width/2-42)/2.5,78));$('stage').style.setProperty('--s',S+'px');CW=b.width;CH=b.height;const k=Math.min(3,devicePixelRatio||1);cv.width=Math.round(CW*k);cv.height=Math.round(CH*k);render()}});fitS.observe($('stage'));
+
+// leer con la cámara, con un vídeo o con fotos
+const IX=Object.fromEntries(FACES.map(f=>[f.c,f.ix])),vid=$('vid'),ov=$('ov'),mid=document.createElement('canvas'),sm=document.createElement('canvas'),cx=sm.getContext('2d',{willReadFrequently:true});
+let R=Reader(3),cam=null,job=0,sol=null,last=0;
+const LIST=a=>a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:a[0]||'';
+function got(){const g=R.by(),miss=[...'RBOGWY'].filter(c=>!g[c]);
+ $('got').innerHTML=[...'RBOGWY'].map(c=>`<div class="${g[c]?'y':''}">${[...Array(9)].map((_,k)=>g[c]?`<i class="${k==4?c:nearest(g[c][0].c[k],R.T)}"></i>`:k==4?`<i class="${c}"></i>`:'<i></i>').join('')}</div>`).join('');return miss}
+const say=(t,x)=>{$('sttl').textContent=t;$('stxt').textContent=x};
+function look1(src,w,h){const k=150/Math.min(w,h),W=Math.round(w*k),H=Math.round(h*k);mid.width=W*3;mid.height=H*3;mid.getContext('2d').drawImage(src,0,0,W*3,H*3);sm.width=W;sm.height=H;cx.drawImage(mid,0,0,W,H);
+ const f=seek(cx.getImageData(0,0,W,H).data,W,H);ov.width=W*3;ov.height=H*3;const o=ov.getContext('2d');if(src!=vid||vid.hidden)o.drawImage(mid,0,0);
+ if(f){o.beginPath();f.pts.forEach(([x,y],i)=>o[i?'lineTo':'moveTo'](x*3,y*3));o.closePath();o.lineWidth=9;o.strokeStyle='#fff';o.stroke();o.lineWidth=5;o.strokeStyle='#ff7a00';o.stroke()}return f}
+function tried(o){const miss=got();if(R.cl.length>5&&o&&performance.now()-last>500){sol=R.solve(IX);last=performance.now();if(sol&&sol.r.length){halt();G.P=sol.r[0];if(sol.r.length==1)begin(sol.r[0],false);else{G.msg='Repasa las caras: hay más de una forma de colocarlas.';G.bad=[];G.scr='review';show()}scrollTo(0,0);return true}if(sol&&!miss.length)$('bHand').hidden=false}return miss}
+const status=m=>m===true||say(m.length?`Leídas ${6-m.length} de 6`:'Alguna cara no la leo clara',m.length==6?'Enséñame las seis caras de una en una, en el orden que quieras. De cerca, de frente y sin tapar cuadros con los dedos.':m.length?`${m.length>1?'Faltan las caras':'Falta la cara'} de centro ${LIST(m.map(c=>NAME[c]))}.`:'Vuelve a enseñármelas despacio, con más luz y sin tapar cuadros con los dedos.');
+function halt(){job++;if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}vid.pause();vid.srcObject=null;vid.hidden=true}
+function scan(){halt();R=Reader(3);sol=null;G.scr='scan';ov.width=ov.width;$('bHand').hidden=true;$('sinfo').textContent='';show();got();scrollTo(0,0)}
+const ask='Graba un vídeo corto, de unos 15 segundos, enseñando las seis caras: para un par de segundos en cada una. También valen seis fotos, una por cara.';
+async function live(){scan();const me=job;say('Abriendo la cámara…','Si te pide permiso, dile que sí.');$('bFile2').className='';$('bFile2').textContent='Mejor con un vídeo o fotos';
+ try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}}});if(me!=job){cam.getTracks().forEach(t=>t.stop());return}
+  vid.srcObject=cam;vid.hidden=false;await vid.play();status(got());
+  while(me==job){if(vid.videoWidth){const f=look1(vid,vid.videoWidth,vid.videoHeight),o=R.push(f);if(o)status(tried(o))}await wait(70)}}
+ catch(e){if(me!=job)return;halt();choose();$('sinfo').textContent='No puedo abrir la cámara. Mira si has dado permiso, o usa un vídeo o fotos.'}}
+function choose(){say('Con un vídeo o con fotos',ask);$('bFile2').className='main';$('bFile2').textContent='Elegir vídeo o fotos'}
+const once=(el,ev,ms)=>new Promise(r=>{const f=()=>{clearTimeout(t);el.removeEventListener(ev,f);r()},t=setTimeout(f,ms);el.addEventListener(ev,f)});
+$('file').onchange=async e=>{const L=[...e.target.files];if(!L.length)return;const keep=R,part=G.scr=='scan'&&R.cl.length;if(G.scr!='scan')scan();else{halt();if(part)R=keep}choose();const me=job;$('sinfo').textContent='';
+ let bad=0;for(const f of L){if(me!=job)return;const url=URL.createObjectURL(f);
+  if(f.type.startsWith('image')){const im=new Image;im.src=url;try{await im.decode();say('Leyendo las fotos…','');const q=look1(im,im.naturalWidth,im.naturalHeight);if(q){if(tried(R.add(q.c,2))===true)return}else bad++}catch(x){bad++}await wait(120)}
+  else{say('Leyendo el vídeo…','Tarda unos segundos.');vid.src=url;vid.load();vid.play().then(()=>vid.pause()).catch(()=>{});if(vid.readyState<2)await once(vid,'loadeddata',8000);vid.pause();
+   const D=isFinite(vid.duration)&&vid.duration||20,dt=Math.max(.1,D/220);if(!vid.videoWidth)bad++;else for(let t=0;t<D;t+=dt){if(me!=job)return;const w=once(vid,'seeked',1500);vid.currentTime=t;await w;const q=look1(vid,vid.videoWidth,vid.videoHeight),o=R.push(q);if(o&&tried(o)===true){vid.removeAttribute('src');return}$('stxt').textContent=`${Math.round(t/D*100)} %`}
+   R.run=[];vid.removeAttribute('src')}URL.revokeObjectURL(url)}
+ e.target.value='';last=0;const m=tried(true);if(m===true)return;status(m);
+ if(m.length)$('stxt').textContent+=m.length==6?' No he encontrado el cubo: acércate más.':' Haz una foto o un vídeo de '+(m.length>1?'esas caras':'esa cara')+' y elígelo aquí: lo ya leído se queda.'};
+$('bCam').onclick=live;$('bFile').onclick=()=>{scan();choose();$('file').value='';$('file').click()};$('bFile2').onclick=()=>{if(cam){halt();choose()}$('file').value='';$('file').click()};
+$('bStop').onclick=()=>{halt();G.scr='home';show()};
+$('bHand').onclick=()=>{halt();const s=[...blank()];for(const c in sol.cols)IX[c].forEach((i,k)=>s[i]=sol.cols[c][k]);G.P=s.join('');G.msg='Mira cara a cara: toca la que esté mal. Puede que alguna haya salido girada.';G.bad=[];G.scr='review';show()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&cam)$('bStop').click()});
+const ok=d=>d&&typeof d.P=='string'&&d.P.length==54&&(d.scr!='guide'||d.s);
+const start=d=>{if(!ok(d))try{d=JSON.parse(localStorage.getItem(K))}catch(e){d=null}if(ok(d))G={...G,...d};if(G.scr=='scan'||G.scr=='help')G.scr='home';show()};
+start();
+// guarda la app en el móvil para poder abrirla sin internet
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}</script>
+</body></html>
